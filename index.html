@@ -54,7 +54,7 @@ const F={
  tasks:[['employee_id','الموظف','select',staff,1],['title','المهمة','text',0,1],['details','التفاصيل','area'],['due_date','الموعد النهائي','date'],['status','الحالة','select',Object.entries(ST),1]],
  reviews:[['employee_id','الموظف','select',staff,1],['month','الشهر','month',0,1],['commitment','الالتزام (1-5)','select',five,1],['quality','جودة العمل','select',five,1],['teamwork','العمل الجماعي','select',five,1],['communication','التواصل','select',five,1],['notes','ملاحظات','area']],
  contacts:[['name','اسم الطبيب أو الجهة','text',0,1],['type','نوع الجهة','select',TYPES,1],['specialty','التخصص','select',SPEC],['area','المنطقة','select',AREAS],['phone','الهاتف','tel']],
- visits:[['contact_id','الطبيب أو الجهة (أضفها أولاً من قسم الأطباء)','select',docs,1],['visit_date','تاريخ الزيارة','date',0,1],['is_new','جهة جديدة؟','select',[['false','لا'],['true','نعم']],1],['met_person','الشخص الذي تمت مقابلته'],['purpose','هدف الزيارة','select',L('تعارف أولي|ترويج باقات وتحاليل|تفعيل إحالات|متابعة عينات أو نتائج|حل مشكلة أو شكوى|تعاقد جديد|تجديد عقد|تقديم عرض سعر'),1],['services','الخدمات المعروضة'],['result','نتيجة الزيارة','select',L('إيجابية|قيد المتابعة|مؤجلة|محايدة|غير مهتم|تعاقد مبدئي'),1],['interest','مستوى الاهتمام','select',L('مرتفع|متوسط|منخفض|غير محدد'),1],['expected_referrals','الإحالات المتوقعة','number'],['next_followup','المتابعة القادمة','date'],['notes','ملاحظات','area']],
+ visits:[['contact_name','اسم الطبيب أو الجهة','text',0,1],['contact_type','نوع الجهة','select',TYPES,1],['specialty','التخصص','select',SPEC],['area','المنطقة','select',AREAS],['phone','الهاتف','tel'],['visit_date','تاريخ الزيارة','date',0,1],['is_new','جهة جديدة؟','select',[['false','لا'],['true','نعم']],1],['met_person','الشخص الذي تمت مقابلته'],['purpose','هدف الزيارة','select',L('تعارف أولي|ترويج باقات وتحاليل|تفعيل إحالات|متابعة عينات أو نتائج|حل مشكلة أو شكوى|تعاقد جديد|تجديد عقد|تقديم عرض سعر'),1],['services','الخدمات المعروضة'],['result','الحالة','select',L('تم الاتفاق|تم التعاقد|اتفاق مبدئي|رفض|قيد المتابعة|مؤجل|محايد'),1],['interest','مستوى الاهتمام','select',L('مرتفع|متوسط|منخفض|غير محدد'),1],['expected_referrals','الإحالات المتوقعة','number'],['next_followup','المتابعة القادمة','date'],['notes','ملاحظات','area']],
  referrals:[['contact_id','الطبيب أو الجهة','select',docs,1],['ref_date','التاريخ','date',0,1],['patients','عدد الحالات','number',0,1],['amount','القيمة (د.ل)','number'],['notes','ملاحظات','area']],
  reports:[['title','عنوان التقرير','text',0,1],['report_date','التاريخ','date',0,1],['body','نص التقرير','area'],['file','مرفق (صورة أو PDF أو ملف، حتى 10MB)','file']],
  targets:[['rep_id','المندوب','select',staff,1],['month','الشهر','month',0,1],['visits_target','هدف الزيارات','number',0,1],['new_target','هدف الجهات الجديدة','number',0,1]],
@@ -72,6 +72,7 @@ async function load(){
 }
 function show(v){return v===null||v===undefined?'':v}
 function form(t,row,back){
+ if(t==='visits'&&row){const c=data.contacts.find(x=>x.id===row.contact_id)||{};row={...row,contact_name:c.name,contact_type:c.type,specialty:c.specialty,area:c.area,phone:c.phone};}
  const own=!admin();
  main.innerHTML='<form class="card">'+F[t].map(([k,l,ty='text',o,req])=>{
   if(own&&t==='campaigns'&&k==='owner_id')return'';
@@ -86,13 +87,21 @@ function form(t,row,back){
   else el=`<input ${a} type="${ty}" ${ty==='number'?'min="0" step="any" inputmode="decimal"':''} value="${esc(v)}">`;
   return`<label>${l}${req?' *':''}</label>${el}`}).join('')+'<div class="row"><button>حفظ</button><button type="button" class="g">إلغاء</button></div></form>';
  const f=main.querySelector('form'); f.querySelector('.g').onclick=back;
+ if(t==='visits'){const inp=f.elements.contact_name,dl=document.createElement('datalist');dl.id='dl';dl.innerHTML=data.contacts.map(c=>`<option value="${esc(c.name)}">`).join('');f.append(dl);inp.setAttribute('list','dl');
+  inp.onchange=()=>{const c=data.contacts.find(x=>x.name===inp.value.trim());if(c){f.elements.contact_type.value=c.type||'';f.elements.specialty.value=c.specialty||'';f.elements.area.value=c.area||'';f.elements.phone.value=c.phone||''}};}
  f.onsubmit=async e=>{e.preventDefault(); const btn=f.querySelector('button'); btn.disabled=true;
   const o={}; for(const [k,v] of new FormData(f)){o[k]=v===''?null:(k==='month'?v+'-01':v)}
   if(t==='reports'){const file=o.file;delete o.file;
    if(file&&file.size){if(file.size>10485760){alert('الملف أكبر من 10MB');btn.disabled=false;return}
     const ext=(file.name.split('.').pop()||'bin').replace(/[^a-z0-9]/gi,'');o.file_path=me.id+'/'+crypto.randomUUID()+'.'+ext;
     const {error}=await db.storage.from('reports').upload(o.file_path,file);if(error){alert('تعذر رفع الملف');btn.disabled=false;return}}}
-  if(t==='visits'&&o.expected_referrals===null)o.expected_referrals=0;
+  if(t==='visits'){if(o.expected_referrals===null)o.expected_referrals=0;
+   const nm=(o.contact_name||'').trim(),info={name:nm,type:o.contact_type,specialty:o.specialty,area:o.area,phone:o.phone};
+   delete o.contact_name;delete o.contact_type;delete o.specialty;delete o.area;delete o.phone;
+   if(!nm){alert('اكتب اسم الطبيب أو الجهة');btn.disabled=false;return}
+   let c=data.contacts.find(x=>x.name.trim()===nm);
+   if(!c){const res=await db.from('contacts').insert(info).select().single();if(res.error){alert('تعذر إضافة الجهة');btn.disabled=false;return}c=res.data;data.contacts.push(c)}
+   o.contact_id=c.id;}
   if(own&&t==='campaigns')o.owner_id=me.id;
   const q=row?db.from(t).update(o).eq('id',row.id).select():db.from(t).insert(o).select();
   const {data:d,error}=await q;
@@ -113,7 +122,7 @@ const CARD={
  tasks:r=>[r.title,[name('employees',r.employee_id),ST[r.status],r.due_date?'الموعد: '+r.due_date:'',r.details]],
  reviews:r=>[name('employees',r.employee_id)+' — '+score(r)+' / 5',[r.month.slice(0,7),r.notes]],
  contacts:r=>[r.name,[[r.type,r.specialty,r.area].filter(Boolean).join(' · '),r.phone,admin()?'المندوب: '+name('employees',r.owner_id):'']],
- visits:r=>[name('contacts',r.contact_id),[r.visit_date+' · '+r.result+(r.is_new?' · جهة جديدة':''),r.purpose,admin()?name('employees',r.rep_id):'',r.next_followup?'متابعة: '+r.next_followup:'',r.notes]],
+ visits:r=>[name('contacts',r.contact_id),[(c=>c?[c.type,c.specialty,c.area].filter(Boolean).join(' · '):'')(data.contacts.find(x=>x.id===r.contact_id)),r.visit_date+' · '+r.result+(r.is_new?' · جهة جديدة':''),r.purpose,admin()?name('employees',r.rep_id):'',r.next_followup?'متابعة: '+r.next_followup:'',r.notes]],
  referrals:r=>[name('contacts',r.contact_id),[r.ref_date+' · '+r.patients+' حالة'+(r.amount?' · '+r.amount+' د.ل':''),r.notes]],
  targets:r=>[name('employees',r.rep_id),[r.month.slice(0,7),'زيارات: '+r.visits_target+' · جهات جديدة: '+r.new_target]],
  campaigns:r=>[r.title,[[r.status,r.channel,r.publish_date].filter(Boolean).join(' · '),name('employees',r.owner_id),r.notes]],
@@ -145,7 +154,7 @@ function home(){
  const R=data.referrals.filter(r=>inM(r.ref_date)), spent=data.expenses.filter(e=>inM(e.exp_date)).reduce((s,e)=>s+Number(e.amount),0);
  const budget=Number(data.budgets.find(b=>inM(b.month))?.amount||0);
  const stat=(n,l)=>`<div class="card"><strong>${esc(n)}</strong>${l}</div>`;
- let h=`<label>الشهر</label><input type="month" id="m" value="${month}" style="margin-bottom:10px"><div class="grid">`+stat(V.length,'الزيارات')+stat(V.filter(v=>v.is_new).length,'جهات جديدة')+stat(V.filter(v=>['إيجابية','تعاقد مبدئي'].includes(v.result)).length,'زيارات إيجابية')+stat(data.tasks.filter(t=>t.status!=='done').length,'مهام مفتوحة');
+ let h=`<label>الشهر</label><input type="month" id="m" value="${month}" style="margin-bottom:10px"><div class="grid">`+stat(V.length,'الزيارات')+stat(V.filter(v=>v.is_new).length,'جهات جديدة')+stat(V.filter(v=>['تم الاتفاق','تم التعاقد','اتفاق مبدئي'].includes(v.result)).length,'اتفاقات وتعاقدات')+stat(data.tasks.filter(t=>t.status!=='done').length,'مهام مفتوحة');
  if(admin())h+=stat(R.reduce((s,r)=>s+r.patients,0),'حالات محالة')+stat(R.reduce((s,r)=>s+Number(r.amount||0),0),'قيمة الإحالات (د.ل)')+stat(spent,'مصروف التسويق (د.ل)')+stat(budget?budget-spent:'—','المتبقي من الميزانية');
  h+=stat(data.reports.filter(x=>!x.rating).length,'تقارير بانتظار التقييم')+'</div><h3>إنجاز المندوبين</h3>';
  data.employees.filter(e=>e.role==='rep'&&e.status==='active').forEach(e=>{
